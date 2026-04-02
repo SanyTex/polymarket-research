@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Data
+data/
+*.csv
+*.parquet
+
+# OS
+.DS_Store
