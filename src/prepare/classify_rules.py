@@ -1,10 +1,4 @@
-import csv
 import re
-from pathlib import Path
-
-
-INPUT_PATH = Path("data/processed/markets_non_sports.csv")
-OUTPUT_PATH = Path("data/processed/markets_classified_rules.csv")
 
 
 def normalize_text(text: str) -> str:
@@ -58,76 +52,84 @@ def is_sports_leak(q: str) -> bool:
     return contains_any(q, keywords)
 
 
-def is_weather(q: str) -> bool:
-    weather_keywords = [
-        "temperature",
-        "temp ",
-        " temp",
-        "°c",
-        "°f",
-        "degrees",
-        "rain",
-        "rainfall",
-        "snow",
-        "snowfall",
-        "storm",
-        "thunderstorm",
-        "hurricane",
-        "typhoon",
-        "tornado",
-        "wind speed",
-        "windspeed",
-        "precipitation",
-        "heatwave",
-        "cold wave",
-        "weather",
-        "record high",
-        "record low",
-    ]
+# --- WEATHER RULES ---
 
-    weather_blacklist = [
-        "election",
-        "president",
-        "prime minister",
-        "senate",
-        "house",
-        "congress",
-        "government",
-        "war",
-        "ceasefire",
-        "troops",
-        "military",
-        "ukraine",
-        "russia",
-        "china",
-        "taiwan",
-        "putin",
-        "zelensky",
-        "netanyahu",
-        "trump",
-        "biden",
-        "macron",
-        "starmer",
-        "erdogan",
-        "visit ",
-        "meet ",
-        "recognize ",
-        "annex ",
-        "peace deal",
-        "tempo",
-        "token",
-        "crypto",
-        "market",
-        "ipo",
-        "ai",
-        "out as",
-        "out by",
-    ]
+WEATHER_KEYWORDS = [
+    "temperature",
+    "temp ",
+    " temp",
+    "°c",
+    "°f",
+    "degrees",
+    "rain",
+    "rainfall",
+    "snow",
+    "snowfall",
+    "storm",
+    "thunderstorm",
+    "hurricane",
+    "typhoon",
+    "tornado",
+    "wind speed",
+    "windspeed",
+    "precipitation",
+    "heatwave",
+    "cold wave",
+    "weather",
+    "record high",
+    "record low",
+]
+
+WEATHER_BLACKLIST = [
+    "election",
+    "president",
+    "prime minister",
+    "senate",
+    "house",
+    "congress",
+    "government",
+    "war",
+    "ceasefire",
+    "troops",
+    "military",
+    "ukraine",
+    "russia",
+    "china",
+    "taiwan",
+    "putin",
+    "zelensky",
+    "netanyahu",
+    "trump",
+    "biden",
+    "macron",
+    "starmer",
+    "erdogan",
+    "visit ",
+    "meet ",
+    "recognize ",
+    "annex ",
+    "peace deal",
+    "tempo",
+    "token",
+    "crypto",
+    "market",
+    "ipo",
+    "ai",
+    "out as",
+    "out by",
+]
+
+
+def is_weather(q: str) -> bool:
+    q = q.lower()
 
     if any(b in q for b in WEATHER_BLACKLIST):
         return False
 
-    return True
+    if any(k in q for k in WEATHER_KEYWORDS):
+        return True
+
+    return False
 
 
 def is_crypto(q: str) -> bool:
@@ -153,11 +155,10 @@ def is_crypto(q: str) -> bool:
         "fdv",
         "market cap",
         "marketcap",
-        "ipo"  # only if tied to crypto firms below
+        "ipo"
     ]
 
     crypto_entities = [
-        "meg aeth".replace(" ", ""),
         "megaeth",
         "opensea",
         "ink fdv",
@@ -225,7 +226,7 @@ def is_finance(q: str) -> bool:
         "hyperliquid",
     ]
 
-    if contains_any(q, finance_keywords := keywords):
+    if contains_any(q, keywords):
         return True
 
     if "market cap" in q and not contains_any(q, finance_blacklist):
@@ -408,53 +409,3 @@ def classify_market(question: str) -> tuple[str, str, str, str]:
         return "politics", "B", "keep", "politics"
 
     return "other", "B", "keep", "fallback_other"
-
-
-def run():
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    with open(INPUT_PATH, "r", encoding="utf-8") as f_in, open(
-        OUTPUT_PATH, "w", newline="", encoding="utf-8"
-    ) as f_out:
-        reader = csv.DictReader(f_in)
-
-        fieldnames = list(reader.fieldnames) + [
-            "category_v2",
-            "track_v2",
-            "filter_action",
-            "matched_rule",
-        ]
-
-        writer = csv.DictWriter(f_out, fieldnames=fieldnames)
-        writer.writeheader()
-
-        total = 0
-        kept = 0
-        dropped = 0
-
-        for row in reader:
-            category, track, filter_action, matched_rule = classify_market(
-                row.get("question", "")
-            )
-
-            row["category_v2"] = category
-            row["track_v2"] = track
-            row["filter_action"] = filter_action
-            row["matched_rule"] = matched_rule
-
-            writer.writerow(row)
-
-            total += 1
-            if filter_action == "keep":
-                kept += 1
-            else:
-                dropped += 1
-
-    print("CLASSIFIED TOTAL:", total)
-    print("KEPT:", kept)
-    print("DROPPED:", dropped)
-    print("OUTPUT:", OUTPUT_PATH)
-
-
-if __name__ == "__main__":
-    run()
